@@ -141,7 +141,7 @@
     </div>
   </section>
 </main>
-<footer>体重や体脂肪率は日々上下します。1回の数字より、数週間〜数か月の流れを見るためのノートです。体調に心配がある場合は、アプリの数字だけで判断せず医療機関などに相談してください。<br>表示バージョン4（2026-12-27）</footer>
+<footer>体重や体脂肪率は日々上下します。1回の数字より、数週間〜数か月の流れを見るためのノートです。体調に心配がある場合は、アプリの数字だけで判断せず医療機関などに相談してください。<br>表示バージョン5（2026-12-27）</footer>
 
 <script>
 const KEY='family-health-note-v1';
@@ -197,11 +197,19 @@ function progress(m){
   return {start,latest,target,pct,remaining:latest-target,change:latest-start};
 }
 function cheer(m){
-  const p=progress(m); if(!p)return '最初の記録を入れてみよう。';
-  const toward=(p.start-p.target)*(p.latest-p.start)>0 || Math.abs(p.remaining)<0.05;
-  if(Math.abs(p.remaining)<0.05)return '目標に届いたね！ここからは無理なくキープしよう。';
-  if(toward)return 'いい流れだね。その調子で、できることを少しずつ続けよう。';
-  return '波があるのは普通だよ。記録できたこと自体が一歩だね。';
+  const rs=recordsOf(m.id),p=progress(m);
+  const pick=list=>{
+    const seed=(dstr(0)+m.id).split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+    return list[seed%list.length];
+  };
+  if(!p)return pick(['最初の記録を入れてみよう。','まずは今の数字を置いてみよう。','スタート地点を記録してみよう。']);
+  if(rs.length===1)return pick(['最初の記録、入ったね。ここから一緒に見ていこう。','スタート地点が決まったね。次は変化を見てみよう。','記録できたね。まずは流れを知ることからだよ。']);
+  if(Math.abs(p.remaining)<0.05)return pick(['目標に届いたね！ここからは無理なくキープしよう。','やったね、目標達成！今のペースを大事にしよう。','目標に届いたよ。ここからは体調を見ながら続けよう。']);
+  const toward=(p.start-p.target)*(p.latest-p.start)>0;
+  if(toward&&Math.abs(p.remaining)<=1)return pick(['目標まであと少しだね。焦らずいつものペースで。','もうすぐ目標だね。できることを少しずつ続けよう。','いいところまで来たね。無理のないペースでいこう。']);
+  if(toward)return pick(['いい流れだね。その調子で、できることを少しずつ続けよう。','目標に近づいているね。今日も記録できてえらいよ。','少しずつ進んでいるね。この調子で見守ろう。','変化が見えてきたね。焦らず続けていこう。']);
+  if(Math.abs(p.change)<0.05)return pick(['大きく変わらない日も大事だよ。記録を続けよう。','横ばいも流れの一つだね。次の記録も楽しみにしよう。','数字が止まって見える時期もあるよ。焦らなくて大丈夫。']);
+  return pick(['波があるのは普通だよ。記録できたこと自体が一歩だね。','数字は日によって動くよ。長い流れで見ていこう。','思うようにいかない日もあるね。記録できたのが前進だよ。','一回の数字で決めなくて大丈夫。次も一緒に見よう。']);
 }
 function topStyle(m){
   if(m.wallpaperImage)return `background-image:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.48)),url(${m.wallpaperImage});background-size:cover;background-position:center`;
