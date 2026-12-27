@@ -58,7 +58,8 @@
   .wide{grid-column:1/-1}
   .note{background:#fff8e8;border:1px solid #f3ddae;border-radius:16px;padding:13px 15px;line-height:1.7;font-size:14px}
   .timeline{display:grid;gap:10px}
-  .memo{border-left:4px solid var(--accent2);background:#fffdf7;border-radius:0 14px 14px 0;padding:11px 13px;line-height:1.6}
+  .memo{border-left:4px solid var(--accent2);background:#fffdf7;border-radius:0 14px 14px 0;padding:11px 13px;line-height:1.6;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+  .memo-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
   .memo time{color:var(--muted);font-size:12px;font-weight:700}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right}
@@ -131,6 +132,7 @@
       <p class="meta">サンプル記録を消しても、名前・身長・目標・キャラクター・壁紙の設定は残ります。ときどき「データを書き出す」で控えを保存しておくと、iPadの買い替えやブラウザのデータ削除のときに読み込んで戻せます。</p>
       <div class="row">
         <button id="freshBtn" class="primary">サンプル記録を消して本番を始める</button>
+        <button id="sampleOffBtn">サンプル表示だけ終わらせる（記録は消さない）</button>
         <button id="exportBtn">データを書き出す</button>
         <label style="display:inline-block"><span class="meta">読み込むファイル</span><input id="importFile" type="file" accept="application/json"></label>
         <button id="resetBtn" class="danger">サンプルに戻す</button>
@@ -139,7 +141,7 @@
     </div>
   </section>
 </main>
-<footer>体重や体脂肪率は日々上下します。1回の数字より、数週間〜数か月の流れを見るためのノートです。体調に心配がある場合は、アプリの数字だけで判断せず医療機関などに相談してください。<br>表示バージョン3（2026-12-27）</footer>
+<footer>体重や体脂肪率は日々上下します。1回の数字より、数週間〜数か月の流れを見るためのノートです。体調に心配がある場合は、アプリの数字だけで判断せず医療機関などに相談してください。<br>表示バージョン4（2026-12-27）</footer>
 
 <script>
 const KEY='family-health-note-v1';
@@ -284,7 +286,7 @@ function renderPerson(){
   document.getElementById('personChips').innerHTML=state.members.map(m=>`<button data-chip="${m.id}" class="${m.id===currentMember?'active':''}">${esc(m.character)} ${esc(m.name)}</button>`).join('');
   document.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{currentMember=b.dataset.chip;renderPerson()});
   const m=member(currentMember),rs=recordsOf(m.id),last=rs[rs.length-1],p=progress(m);
-  const memos=[...state.memos.filter(x=>x.memberId===m.id),...rs.filter(r=>r.memo).map(r=>({date:r.date,text:r.memo}))]
+  const memos=[...state.memos.filter(x=>x.memberId===m.id).map(x=>({...x,memoId:x.id})),...rs.filter(r=>r.memo).map(r=>({date:r.date,text:r.memo,recordId:r.id}))]
     .sort((a,b)=>b.date.localeCompare(a.date));
   document.getElementById('personArea').innerHTML=`
     <div class="hero" style="${topStyle(m)}"><div class="top-text"><h2>${esc(m.name)}のページ</h2><p>${esc(cheer(m))}</p></div>${charHtml(m)}</div>
@@ -302,7 +304,7 @@ function renderPerson(){
       <div class="meta">最初の記録から ${p?signed(p.change):'—'}kg。オレンジの点線が目標です。</div>
     </div>
     <div class="card" style="margin-top:14px"><h3>習慣メモ</h3><div class="timeline">
-      ${memos.length?memos.map(x=>`<div class="memo"><time>${esc(x.date)}</time><br>${esc(x.text)}</div>`).join(''):'<p class="meta">まだメモがありません。</p>'}
+      ${memos.length?memos.map(x=>`<div class="memo"><div class="memo-text"><time>${esc(x.date)}</time><br>${esc(x.text)}</div><button class="small danger" data-del-memo="${x.memoId||''}" data-del-record-memo="${x.recordId||''}">消す</button></div>`).join(''):'<p class="meta">まだメモがありません。</p>'}
     </div></div>
     <div class="card" style="margin-top:14px"><h3>記録一覧</h3><div style="overflow-x:auto"><table>
       <thead><tr><th>日付</th><th>体重</th><th>BMI</th><th>体脂肪率</th><th></th></tr></thead>
@@ -310,6 +312,7 @@ function renderPerson(){
     </table></div></div>`;
   document.querySelectorAll('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;renderPerson()});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('この記録を消しますか？')){state.records=state.records.filter(r=>r.id!==b.dataset.del);save();renderAll()}});
+  document.querySelectorAll('[data-del-memo]').forEach(b=>b.onclick=()=>{if(confirm('このメモを消しますか？')){if(b.dataset.delMemo)state.memos=state.memos.filter(x=>x.id!==b.dataset.delMemo);if(b.dataset.delRecordMemo)state.records.forEach(r=>{if(r.id===b.dataset.delRecordMemo)r.memo=''});save();renderAll()}});
 }
 function renderSettings(){
   document.getElementById('settingsArea').innerHTML=state.members.map(m=>`
@@ -397,6 +400,12 @@ document.getElementById('freshBtn').onclick=()=>{
   if(confirm('サンプルの体重記録とメモを全部消して、本番を始めますか？設定は残ります。')){
     state.records=[];state.memos=[];state.sample=false;save();renderAll();
     document.getElementById('settingsMsg').textContent='本番を開始しました。「入力する」から最初の記録を入れてください。';
+  }
+};
+document.getElementById('sampleOffBtn').onclick=()=>{
+  if(confirm('記録やメモは消さずに、サンプルのお知らせ表示だけを終わらせますか？')){
+    state.sample=false;save();renderAll();
+    document.getElementById('settingsMsg').textContent='サンプル表示を終わらせました。今ある記録とメモはそのまま残っています。';
   }
 };
 document.getElementById('exportBtn').onclick=()=>{
